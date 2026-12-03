@@ -22,7 +22,7 @@ fn main() {
 
     loop {
         let frame_bytes_vec = build_one_frame(samples_per_frame, frequency, sample_rate, frame_counter * samples_per_frame);
-        socket.send_to(&frame_bytes_vec, "127.0.0.1:50505").expect("the frames are not sent");
+        socket.send_to(&frame_bytes_vec, "100.123.163.31:50505").expect("the frames are not sent");
         
         frame_counter += 1;
         let offset: Duration = frame_length * frame_counter;

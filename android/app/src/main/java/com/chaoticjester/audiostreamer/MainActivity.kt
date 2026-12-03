@@ -3,6 +3,8 @@ package com.chaoticjester.audiostreamer
 import android.content.Context
 import android.net.ConnectivityManager
 import android.os.Bundle
+import android.os.SystemClock
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -13,7 +15,12 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.lifecycleScope
 import com.chaoticjester.audiostreamer.ui.theme.AudioStreamerTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import java.net.DatagramPacket
+import java.net.DatagramSocket
 import java.net.Inet4Address
 
 class MainActivity : ComponentActivity() {
@@ -29,6 +36,23 @@ class MainActivity : ComponentActivity() {
                         ip = getIp(this.applicationContext),
                         modifier = Modifier.padding(innerPadding)
                     )
+                }
+            }
+        }
+
+        lifecycleScope.launch(Dispatchers.IO) {
+            val socket = DatagramSocket(50505)
+            val buf = ByteArray(2048)
+            val packet = DatagramPacket(buf, buf.size)
+            var counter = 0
+            var lastReport = SystemClock.elapsedRealtime()
+            while(true) {
+                socket.receive(packet)
+                counter += 1
+                if(SystemClock.elapsedRealtime() - lastReport >= 1000) {
+                    Log.d("PcSpeaker", "$counter, ${packet.length}, ${packet.address}")
+                    counter = 0
+                    lastReport = SystemClock.elapsedRealtime()
                 }
             }
         }
