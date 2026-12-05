@@ -73,7 +73,14 @@ Emulator testing works: Android Studio virtual device `Pixel_7` (emulator-5554);
 
 - [x] **Phase 2 milestone: 440 Hz beep plays on the Android side** via `AudioTrack` (builder pattern; `AudioAttributes`, `AudioFormat` 48 kHz/16-bit/stereo, `getMinBufferSize`, `MODE_STREAM`, `play`, `write`). Leftover: add `.setUsage(USAGE_MEDIA)`.
 
-Next step: finish Phase 1 UI: Start/Stop buttons + on-screen packets/s with Compose state (`remember`, `mutableStateOf`, `Button`); Stop closes the socket and releases the AudioTrack (also fixes the rotation `BindException`). Small Rust task alongside: take the target address from the command line (`std::env::args`). Then Phase 3 (Windows loopback capture with `cpal`).
+**Current track: PC GUI (before Android Start/Stop and Phase 3).** GUI thread and streaming thread must be separate (GUI event loop vs. 10 ms send loop).
+1. [x] Command-line target: `cargo run --bin pc-speaker -- <ip:port>` (`std::env::args`, `Option`, `match`/`expect`)
+2. [ ] Streaming loop as `fn stream(target: &str)`, possibly in its own module (`mod`, `&str` vs `String`)
+3. [ ] Streaming on its own thread; Enter key stops it (`thread::spawn`, `move` closures, `Arc<AtomicBool>`)
+4. [ ] GUI with `eframe`/`egui`: IP:port text box, Start/Stop, packets-sent counter (first external crate, `cargo add`). Decided: egui first (Rust only); Tauri is a possible later rewrite of the UI layer (built-in tray + installer) once streaming code is separate.
+Phase 6 later: text box becomes a list of discovered/paired phones; keep manual IP as fallback.
+
+After this track: Android Start/Stop + on-screen packets/s with Compose state (`remember`, `mutableStateOf`, `Button`); Stop closes the socket and releases the AudioTrack (also fixes the rotation `BindException`). Then Phase 3 (Windows loopback capture with `cpal`), plugged into the stream thread from step 3.
 
 ## Design decisions (already agreed)
 

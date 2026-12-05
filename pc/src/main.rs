@@ -4,14 +4,15 @@ use std::time::Duration;
 use std::time::Instant;
 
 fn main() {
+    let target = std::env::args().nth(1).expect("usage: pc-speaker <ip:port>");
     let sample_rate = 48000;
     let channels = 2;
     let bytes_per_sample = 2;
     let frequency = 440.0;
-
     let samples_per_frame = sample_rate / 100;
     let frame_bytes = samples_per_frame * channels * bytes_per_sample;
 
+    println!("Send to {target:?}");
     println!("Samples per channel in one 10 ms frame: {samples_per_frame}");
     println!("Bytes in one frame: {frame_bytes}");
 
@@ -22,7 +23,7 @@ fn main() {
 
     loop {
         let frame_bytes_vec = build_one_frame(samples_per_frame, frequency, sample_rate, frame_counter * samples_per_frame);
-        socket.send_to(&frame_bytes_vec, "100.123.163.31:50505").expect("the frames are not sent");
+        socket.send_to(&frame_bytes_vec, &target).expect("the frames are not sent");
         
         frame_counter += 1;
         let offset: Duration = frame_length * frame_counter;
