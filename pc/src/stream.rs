@@ -2,6 +2,8 @@ use std::net::UdpSocket;
 use std::thread;
 use std::time::Duration;
 use std::time::Instant;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 fn build_one_frame(samples_per_frame: u32, frequency: f32, sample_rate: u32, start_sample: u32) -> Vec<u8> {
     let mut samples = Vec::new();
@@ -20,7 +22,7 @@ fn build_one_frame(samples_per_frame: u32, frequency: f32, sample_rate: u32, sta
     frame_bytes_vec
 }
 
-pub fn stream(target: &str) {
+pub fn stream(target: &str, flag: Arc<AtomicBool>) {
     let sample_rate = 48000;
     let channels = 2;
     let bytes_per_sample = 2;
@@ -37,7 +39,7 @@ pub fn stream(target: &str) {
     let mut frame_counter = 0;
     let frame_length: Duration = Duration::from_millis(10);
 
-    loop {
+    while !flag.load(Ordering::Relaxed) {
         let frame_bytes_vec = build_one_frame(samples_per_frame, frequency, sample_rate, frame_counter * samples_per_frame);
         socket.send_to(&frame_bytes_vec, target).expect("the frames are not sent");
         
