@@ -1,6 +1,9 @@
 package com.chaoticjester.audiostreamer
 
 import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
 import android.net.ConnectivityManager
 import android.os.Bundle
 import android.os.SystemClock
@@ -46,8 +49,27 @@ class MainActivity : ComponentActivity() {
             val packet = DatagramPacket(buf, buf.size)
             var counter = 0
             var lastReport = SystemClock.elapsedRealtime()
+            val sampleRate = 48000
+            val attribute = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                .build()
+            val format = AudioFormat.Builder()
+                .setSampleRate(sampleRate)
+                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
+                .build()
+            val track = AudioTrack.Builder()
+                .setAudioAttributes(attribute)
+                .setAudioFormat(format)
+                .setBufferSizeInBytes(AudioTrack.getMinBufferSize(sampleRate, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT) * 2)
+                .setTransferMode(AudioTrack.MODE_STREAM)
+                .build()
+
+            track.play()
             while(true) {
                 socket.receive(packet)
+                track.write(buf, 0, packet.length)
                 counter += 1
                 if(SystemClock.elapsedRealtime() - lastReport >= 1000) {
                     Log.d("PcSpeaker", "$counter, ${packet.length}, ${packet.address}")
