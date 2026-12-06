@@ -78,6 +78,8 @@ Emulator testing works: Android Studio virtual device `Pixel_7` (emulator-5554);
 2. [x] Streaming loop as `fn stream(target: &str)`, possibly in its own module (`mod`, `&str` vs `String`)
 3. [x] Streaming on its own thread; Enter key stops it (`thread::spawn`, `move` closures, `Arc<AtomicBool>`)
 4. [ ] GUI with `eframe`/`egui`: IP:port text box, Start/Stop, packets-sent counter (first external crate, `cargo add`). Decided: egui first (Rust only); Tauri is a possible later rewrite of the UI layer (built-in tray + installer) once streaming code is separate.
+   - [x] 4a: eframe 0.38 window (`impl eframe::App` with `fn ui(&mut self, ui: &mut egui::Ui, …)` — not `update`), `CentralPanel`, heading, `text_edit_singleline(&mut self.field)`, button, `format!`; state lives in the struct
+   - [ ] 4b: Start/Stop wired to the stream thread (struct fields `Option<Arc<AtomicBool>>` + `Option<JoinHandle<()>>`, `if let Some`, `.take()`, clone the target `String` into the thread), status label
 Phase 6 later: text box becomes a list of discovered/paired phones; keep manual IP as fallback.
 
 After this track: Android Start/Stop + on-screen packets/s with Compose state (`remember`, `mutableStateOf`, `Button`); Stop closes the socket and releases the AudioTrack (also fixes the rotation `BindException`). Then Phase 3 (Windows loopback capture with `cpal`), plugged into the stream thread from step 3.
