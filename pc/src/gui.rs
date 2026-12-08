@@ -1,8 +1,14 @@
 use eframe::egui;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::thread::{self, JoinHandle};
+use crate::stream;
 
 #[derive(Default)]
 struct MyEguiApp {
-    some_text: String
+    some_text: String,
+    stop_flag: Option<Arc<AtomicBool>>,
+    handle: Option<JoinHandle<()>>
 }
 
 impl MyEguiApp {
@@ -11,7 +17,7 @@ impl MyEguiApp {
         // Restore app state using cc.storage (requires the "persistence" feature).
         // Use the cc.gl (a glow::Context) to create graphics shaders and buffers that you can use
         // for e.g. egui::PaintCallback.
-        Self { some_text: String::from("127.0.0.1:50505") }
+        Self { some_text: String::from("127.0.0.1:50505"), stop_flag: None, handle: None}
     }
 }
 
@@ -20,10 +26,21 @@ impl eframe::App for MyEguiApp {
         egui::CentralPanel::default().show(ui, |ui| { 
             ui.heading("PC Speaker");
             ui.text_edit_singleline(&mut self.some_text);
-            let ip_text = format!("Total: {}", &self.some_text);   
-            ui.label(ip_text);               
-            if ui.button("Click me").clicked() {
-                println!("{}", &self.some_text);
+            if self.handle.is_some() {
+                let ip_text = format!("Streaming to: {}", &self.some_text);   
+                ui.label(ip_text);               
+            } else {
+                ui.label("Stopped");   
+            }
+            if ui.button("Start").clicked() && self.handle.is_none() {
+                let target = self.some_text.clone();   
+                let flag = Arc::new(AtomicBool::new(false));                                  
+                let stop_for_thread = flag.clone();                                          
+                let handle = thread::spawn(move || {                                      
+                    stream::stream(&target, stop_for_thread);
+                });
+                self.stop_flag = Some(flag);
+                self.handle = Some(handle);
             }
         });
     }
