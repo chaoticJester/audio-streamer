@@ -79,11 +79,12 @@ Emulator testing works: Android Studio virtual device `Pixel_7` (emulator-5554);
 3. [x] Streaming on its own thread; Enter key stops it (`thread::spawn`, `move` closures, `Arc<AtomicBool>`)
 4. [ ] GUI with `eframe`/`egui`: IP:port text box, Start/Stop, packets-sent counter (first external crate, `cargo add`). Decided: egui first (Rust only); Tauri is a possible later rewrite of the UI layer (built-in tray + installer) once streaming code is separate.
    - [x] 4a: eframe 0.38 window (`impl eframe::App` with `fn ui(&mut self, ui: &mut egui::Ui, …)` — not `update`), `CentralPanel`, heading, `text_edit_singleline(&mut self.field)`, button, `format!`; state lives in the struct
-   - [~] 4b: Start works (spawns stream thread, stores `Some(flag)`/`Some(handle)`; Start hidden while running via `is_none() && button`); verified to phone at 192.168.2.13:50505 over plain Wi-Fi. Remaining: Stop button, clean up `main.rs`. Debug tip: if the phone is silent, restart/reinstall the app (receiver coroutine only starts in `onCreate`).
-   - [ ] 4b (full): Start/Stop wired to the stream thread (struct fields `Option<Arc<AtomicBool>>` + `Option<JoinHandle<()>>`, `if let Some`, `.take()`, clone the target `String` into the thread), status label
+   - [x] 4b: Start/Stop wired to the stream thread (`Option<Arc<AtomicBool>>` + `Option<JoinHandle<()>>` fields, `if let Some`, `.take()`, `self.some_text.clone()` into the thread, `is_none() && button` hides the inactive button), status label; `main.rs` is just `gui::run_gui()`. Verified to phone at 192.168.2.13:50505 over plain Wi-Fi. Debug tip: if the phone is silent, restart/reinstall the app (receiver coroutine only starts in `onCreate`).
+   - Optional later: lock the text box while streaming (label shows the box text, which can be edited mid-stream); packets-sent counter (`Arc<AtomicU64>`).
+**PC GUI track done.**
 Phase 6 later: text box becomes a list of discovered/paired phones; keep manual IP as fallback.
 
-After this track: Android Start/Stop + on-screen packets/s with Compose state (`remember`, `mutableStateOf`, `Button`); Stop closes the socket and releases the AudioTrack (also fixes the rotation `BindException`). Then Phase 3 (Windows loopback capture with `cpal`), plugged into the stream thread from step 3.
+Next: Android Start/Stop + on-screen packets/s with Compose state (`remember`, `mutableStateOf`, `Button`); Stop closes the socket and releases the AudioTrack (also fixes the rotation `BindException`). Then Phase 3 (Windows loopback capture with `cpal`), plugged into the stream thread from step 3.
 
 ## Design decisions (already agreed)
 

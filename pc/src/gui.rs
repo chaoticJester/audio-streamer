@@ -32,7 +32,7 @@ impl eframe::App for MyEguiApp {
             } else {
                 ui.label("Stopped");   
             }
-            if ui.button("Start").clicked() && self.handle.is_none() {
+            if self.handle.is_none() && ui.button("Start").clicked() {
                 let target = self.some_text.clone();   
                 let flag = Arc::new(AtomicBool::new(false));                                  
                 let stop_for_thread = flag.clone();                                          
@@ -41,6 +41,15 @@ impl eframe::App for MyEguiApp {
                 });
                 self.stop_flag = Some(flag);
                 self.handle = Some(handle);
+            }
+            if self.handle.is_some() && ui.button("Stop").clicked() {
+                if let Some(flag) = &self.stop_flag {
+                    flag.store(true, Ordering::Relaxed);
+                }
+                if let Some(handle) = self.handle.take() {
+                    handle.join().expect("stream thread crashed");
+                }
+                self.stop_flag = None;
             }
         });
     }
