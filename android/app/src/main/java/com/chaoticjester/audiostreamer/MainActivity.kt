@@ -30,8 +30,11 @@ import java.net.DatagramSocket
 import java.net.Inet4Address
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import java.net.SocketException
 
 class MainActivity : ComponentActivity() {
+    private var socket: DatagramSocket? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -42,14 +45,27 @@ class MainActivity : ComponentActivity() {
                     Greeting(
                         name = "PC Speaker",
                         ip = getIp(this.applicationContext),
-                        modifier = Modifier.padding(innerPadding)
+                        onStart = {
+                            Log.d("PcSpeaker" , "Starting!")
+                            startReceiver()
+                        },
+                        onStop = {
+                            Log.d("PcSpeaker", "Stopping!")
+                            stopReceiver()
+                        },
+                        modifier = Modifier.padding(innerPadding),
                     )
                 }
             }
+
         }
 
+    }
+
+    private fun startReceiver() {
         lifecycleScope.launch(Dispatchers.IO) {
-            val socket = DatagramSocket(50505)
+            val s = DatagramSocket(50505)
+            socket = s
             val buf = ByteArray(2048)
             val packet = DatagramPacket(buf, buf.size)
             var counter = 0
@@ -72,22 +88,36 @@ class MainActivity : ComponentActivity() {
                 .build()
 
             track.play()
-            while(true) {
-                socket.receive(packet)
-                track.write(buf, 0, packet.length)
-                counter += 1
-                if(SystemClock.elapsedRealtime() - lastReport >= 1000) {
-                    Log.d("PcSpeaker", "$counter, ${packet.length}, ${packet.address}")
-                    counter = 0
-                    lastReport = SystemClock.elapsedRealtime()
+            try {
+                while(true) {
+                    s.receive(packet)
+                    track.write(buf, 0, packet.length)
+                    counter += 1
+                    if(SystemClock.elapsedRealtime() - lastReport >= 1000) {
+                        Log.d("PcSpeaker", "$counter, ${packet.length}, ${packet.address}")
+                        counter = 0
+                        lastReport = SystemClock.elapsedRealtime()
+                    }
                 }
+            } catch (e: SocketException) {
+                Log.d("PcSpeaker", "socket closed")
+            } finally {
+                track.stop()
+                track.release()
+                s.close()
             }
+
         }
+    }
+
+    private fun stopReceiver() {
+        socket?.close()
+        socket = null
     }
 }
 
 @Composable
-fun Greeting(name: String, ip: String?, modifier: Modifier = Modifier) {
+fun Greeting(name: String, ip: String?, onStart: () -> Unit, onStop: () -> Unit, modifier: Modifier = Modifier) {
     val port = 50505
     var running by remember { mutableStateOf(false) }
 
@@ -106,6 +136,11 @@ fun Greeting(name: String, ip: String?, modifier: Modifier = Modifier) {
         )
         Button(onClick = {
             running = !running
+            if (running) {
+                onStart()
+            } else {
+                onStop()
+            }
         }) {
             Text(
                 text = if (running) "Stop" else "Start"

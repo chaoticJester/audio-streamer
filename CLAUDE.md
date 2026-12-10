@@ -86,7 +86,7 @@ Phase 6 later: text box becomes a list of discovered/paired phones; keep manual 
 
 **Current track: Android Start/Stop.**
 A. [x] Compose state: `var running by remember { mutableStateOf(false) }`, `Button` toggles it, label shows Running/Stopped (no networking yet)
-B1. [ ] `Greeting` takes `onStart: () -> Unit` / `onStop: () -> Unit` callbacks (function-type parameters); MainActivity passes lambdas that just `Log.d` for now
+B1. [x] `Greeting` takes `onStart: () -> Unit` / `onStop: () -> Unit` callbacks (function-type parameters); MainActivity passes lambdas that just `Log.d` for now
 B. [ ] Receiver moved into a function; Start launches it (`Job` from `lifecycleScope.launch`), Stop closes the socket (unblocks `receive` with `SocketException`) + `try/finally` releases the AudioTrack (`stop()`, `release()`)
 C. [ ] packets/s on screen (state updated from the receiver coroutine)
 D. [ ] Rotation-safe (move receiver to a `ViewModel`, or close socket in `onDestroy`)
