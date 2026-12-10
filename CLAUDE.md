@@ -84,7 +84,13 @@ Emulator testing works: Android Studio virtual device `Pixel_7` (emulator-5554);
 **PC GUI track done.**
 Phase 6 later: text box becomes a list of discovered/paired phones; keep manual IP as fallback.
 
-Next: Android Start/Stop + on-screen packets/s with Compose state (`remember`, `mutableStateOf`, `Button`); Stop closes the socket and releases the AudioTrack (also fixes the rotation `BindException`). Then Phase 3 (Windows loopback capture with `cpal`), plugged into the stream thread from step 3.
+**Current track: Android Start/Stop.**
+A. [x] Compose state: `var running by remember { mutableStateOf(false) }`, `Button` toggles it, label shows Running/Stopped (no networking yet)
+B1. [ ] `Greeting` takes `onStart: () -> Unit` / `onStop: () -> Unit` callbacks (function-type parameters); MainActivity passes lambdas that just `Log.d` for now
+B. [ ] Receiver moved into a function; Start launches it (`Job` from `lifecycleScope.launch`), Stop closes the socket (unblocks `receive` with `SocketException`) + `try/finally` releases the AudioTrack (`stop()`, `release()`)
+C. [ ] packets/s on screen (state updated from the receiver coroutine)
+D. [ ] Rotation-safe (move receiver to a `ViewModel`, or close socket in `onDestroy`)
+Then Phase 3 (Windows loopback capture with `cpal`), plugged into the stream thread from step 3.
 
 ## Design decisions (already agreed)
 

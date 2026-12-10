@@ -14,9 +14,12 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.lifecycleScope
 import com.chaoticjester.audiostreamer.ui.theme.AudioStreamerTheme
@@ -25,6 +28,8 @@ import kotlinx.coroutines.launch
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.Inet4Address
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -84,6 +89,8 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun Greeting(name: String, ip: String?, modifier: Modifier = Modifier) {
     val port = 50505
+    var running by remember { mutableStateOf(false) }
+
     Column (modifier = modifier) {
         Text(
             text = name
@@ -94,6 +101,16 @@ fun Greeting(name: String, ip: String?, modifier: Modifier = Modifier) {
         Text(
             text = "Phone Ip: $ip"
         )
+        Text(
+            text = if (running) "Running" else "Stopped"
+        )
+        Button(onClick = {
+            running = !running
+        }) {
+            Text(
+                text = if (running) "Stop" else "Start"
+            )
+        }
     }
 }
 
