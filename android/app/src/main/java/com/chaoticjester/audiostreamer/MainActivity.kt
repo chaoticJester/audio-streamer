@@ -46,11 +46,11 @@ class MainActivity : ComponentActivity() {
                         name = "PC Speaker",
                         ip = getIp(this.applicationContext),
                         onStart = {
-                            Log.d("PcSpeaker" , "Starting!")
+                            Log.d("PcSpeaker" , "start streaming!")
                             startReceiver()
                         },
                         onStop = {
-                            Log.d("PcSpeaker", "Stopping!")
+                            Log.d("PcSpeaker", "stop streaming!")
                             stopReceiver()
                         },
                         modifier = Modifier.padding(innerPadding),
