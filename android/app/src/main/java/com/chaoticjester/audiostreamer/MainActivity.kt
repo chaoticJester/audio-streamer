@@ -29,11 +29,14 @@ import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.Inet4Address
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import java.net.SocketException
+import java.net.SocketTimeoutException
 
 class MainActivity : ComponentActivity() {
     private var socket: DatagramSocket? = null
+    private var packetsPerSec by mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -45,6 +48,7 @@ class MainActivity : ComponentActivity() {
                     Greeting(
                         name = "PC Speaker",
                         ip = getIp(this.applicationContext),
+                        packetsPerSec = this.packetsPerSec,
                         onStart = {
                             Log.d("PcSpeaker" , "start streaming!")
                             startReceiver()
@@ -65,6 +69,7 @@ class MainActivity : ComponentActivity() {
     private fun startReceiver() {
         lifecycleScope.launch(Dispatchers.IO) {
             val s = DatagramSocket(50505)
+            s.soTimeout = 100
             socket = s
             val buf = ByteArray(2048)
             val packet = DatagramPacket(buf, buf.size)
@@ -90,11 +95,19 @@ class MainActivity : ComponentActivity() {
             track.play()
             try {
                 while(true) {
-                    s.receive(packet)
+                    try {
+                        s.receive(packet)
+                    } catch (e: SocketTimeoutException) {
+                        packetsPerSec = 0
+                        counter = 0
+                        lastReport = SystemClock.elapsedRealtime()
+                        continue
+                    }
                     track.write(buf, 0, packet.length)
                     counter += 1
                     if(SystemClock.elapsedRealtime() - lastReport >= 1000) {
                         Log.d("PcSpeaker", "$counter, ${packet.length}, ${packet.address}")
+                        packetsPerSec = counter
                         counter = 0
                         lastReport = SystemClock.elapsedRealtime()
                     }
@@ -105,6 +118,7 @@ class MainActivity : ComponentActivity() {
                 track.stop()
                 track.release()
                 s.close()
+                packetsPerSec = 0
             }
 
         }
@@ -117,7 +131,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun Greeting(name: String, ip: String?, onStart: () -> Unit, onStop: () -> Unit, modifier: Modifier = Modifier) {
+fun Greeting(name: String, ip: String?, packetsPerSec: Int, onStart: () -> Unit, onStop: () -> Unit, modifier: Modifier = Modifier) {
     val port = 50505
     var running by remember { mutableStateOf(false) }
 
@@ -130,6 +144,9 @@ fun Greeting(name: String, ip: String?, onStart: () -> Unit, onStop: () -> Unit,
         )
         Text(
             text = "Phone Ip: $ip"
+        )
+        Text(
+            text = "Packets/s: $packetsPerSec"
         )
         Text(
             text = if (running) "Running" else "Stopped"
