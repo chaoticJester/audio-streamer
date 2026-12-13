@@ -17,6 +17,9 @@ Full project plan (claude.ai doc): https://claude.ai/artifact/BUTEFv7nyHdB14u4eQ
 - Keep each step small: one new concept at a time, ending with something I can run.
 - Introduce Rust and Kotlin concepts when the project needs them, not as a separate course.
 - Check my understanding now and then with a quick question.
+- I usually write in **Thai**; answer in Thai and keep technical terms in English.
+- What works best when I'm confused: map the new step onto code I already wrote (e.g. "this is like the `bind` outside the loop on the PC side"), list exactly which lines are wrong and why, then give small numbered steps with a ✅ check after each.
+- I work on more than one PC. This file is the handoff: keep "Current track" up to date (including what's written but not yet tested) so a new session can pick up from it.
 
 ## My setup
 
@@ -71,7 +74,7 @@ Network note: phone Wi-Fi IP is 192.168.2.13, PC LAN IP 192.168.2.67. Phone runs
 
 Emulator testing works: Android Studio virtual device `Pixel_7` (emulator-5554); after each emulator start run `adb emu redir add udp:50505:50505` (adb at `%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe`, not on PATH); sender targets `127.0.0.1:50505`; app sees the PC as `10.0.2.2`. Don't run `listen` at the same time (port clash).
 
-- [x] **Phase 2 milestone: 440 Hz beep plays on the Android side** via `AudioTrack` (builder pattern; `AudioAttributes`, `AudioFormat` 48 kHz/16-bit/stereo, `getMinBufferSize`, `MODE_STREAM`, `play`, `write`). Leftover: add `.setUsage(USAGE_MEDIA)`.
+- [x] **Phase 2 milestone: 440 Hz beep plays on the Android side** via `AudioTrack` (builder pattern; `AudioAttributes`, `AudioFormat` 48 kHz/16-bit/stereo, `getMinBufferSize`, `MODE_STREAM`, `play`, `write`). (`.setUsage(USAGE_MEDIA)` added; buffer is min size × 2.)
 
 **Current track: PC GUI (before Android Start/Stop and Phase 3).** GUI thread and streaming thread must be separate (GUI event loop vs. 10 ms send loop).
 1. [x] Command-line target: `cargo run --bin pc-speaker -- <ip:port>` (`std::env::args`, `Option`, `match`/`expect`)
@@ -79,7 +82,7 @@ Emulator testing works: Android Studio virtual device `Pixel_7` (emulator-5554);
 3. [x] Streaming on its own thread; Enter key stops it (`thread::spawn`, `move` closures, `Arc<AtomicBool>`)
 4. [ ] GUI with `eframe`/`egui`: IP:port text box, Start/Stop, packets-sent counter (first external crate, `cargo add`). Decided: egui first (Rust only); Tauri is a possible later rewrite of the UI layer (built-in tray + installer) once streaming code is separate.
    - [x] 4a: eframe 0.38 window (`impl eframe::App` with `fn ui(&mut self, ui: &mut egui::Ui, …)` — not `update`), `CentralPanel`, heading, `text_edit_singleline(&mut self.field)`, button, `format!`; state lives in the struct
-   - [x] 4b: Start/Stop wired to the stream thread (`Option<Arc<AtomicBool>>` + `Option<JoinHandle<()>>` fields, `if let Some`, `.take()`, `self.some_text.clone()` into the thread, `is_none() && button` hides the inactive button), status label; `main.rs` is just `gui::run_gui()`. Verified to phone at 192.168.2.13:50505 over plain Wi-Fi. Debug tip: if the phone is silent, restart/reinstall the app (receiver coroutine only starts in `onCreate`).
+   - [x] 4b: Start/Stop wired to the stream thread (`Option<Arc<AtomicBool>>` + `Option<JoinHandle<()>>` fields, `if let Some`, `.take()`, `self.some_text.clone()` into the thread, `is_none() && button` hides the inactive button), status label; `main.rs` is just `gui::run_gui()`. Verified to phone at 192.168.2.13:50505 over plain Wi-Fi. Debug tip: if the phone is silent, check that Start was pressed in the app, or restart the app.
    - Optional later: lock the text box while streaming (label shows the box text, which can be edited mid-stream); packets-sent counter (`Arc<AtomicU64>`).
 **PC GUI track done.**
 Phase 6 later: text box becomes a list of discovered/paired phones; keep manual IP as fallback.
@@ -87,8 +90,11 @@ Phase 6 later: text box becomes a list of discovered/paired phones; keep manual 
 **Current track: Android Start/Stop.**
 A. [x] Compose state: `var running by remember { mutableStateOf(false) }`, `Button` toggles it, label shows Running/Stopped (no networking yet)
 B1. [x] `Greeting` takes `onStart: () -> Unit` / `onStop: () -> Unit` callbacks (function-type parameters); MainActivity passes lambdas that just `Log.d` for now
-B. [x] Receiver moved into a function; Start launches it (`Job` from `lifecycleScope.launch`), Stop closes the socket (unblocks `receive` with `SocketException`) + `try/finally` releases the AudioTrack (`stop()`, `release()`)
-C. [ ] packets/s on screen (state updated from the receiver coroutine)
+B. [~] **Code written and reviewed, NOT yet tested on the device.** `private var socket: DatagramSocket? = null` property; `private fun startReceiver()` (inside the class) launches the coroutine: `val s = DatagramSocket(50505)` once before the loop + `socket = s`, loop starts with `s.receive(packet)`, wrapped in `try / catch (e: SocketException) / finally { track.stop(); track.release(); s.close() }`; `private fun stopReceiver()` does `socket?.close(); socket = null`; `onStart`/`onStop` lambdas call them. (No `Job` stored; not needed so far.)
+   - **Next action:** run the 5 checks: (1) app open + sender running → silent before Start; (2) Start → beep + Logcat `~100, 1920, …`; (3) Stop → silence + Logcat `socket closed`; (4) Start again → sound, no `BindException`; (5) toggle several times. If all pass, mark B `[x]`, commit, then start C.
+   - Known weak spots (fix in D): rotating the screen recreates the Activity (`running` resets to false while the old receiver keeps playing → next Start hits `BindException`); Start→Stop very fast can leave `socket` still `null` when Stop runs.
+   - Open question already understood by me: `track.release()` belongs in `finally` because `while(true)` only exits by exception, and `finally` runs even for exceptions `catch` doesn't handle.
+C. [ ] packets/s on screen (state updated from the receiver coroutine). Teaching angle: the reverse of B1. B1 sent events Greeting → MainActivity (callbacks); C sends a value MainActivity → Greeting (state held in the Activity, e.g. `mutableStateOf` property or `mutableIntStateOf`, passed into `Greeting` as a parameter).
 D. [ ] Rotation-safe (move receiver to a `ViewModel`, or close socket in `onDestroy`)
 Then Phase 3 (Windows loopback capture with `cpal`), plugged into the stream thread from step 3.
 
