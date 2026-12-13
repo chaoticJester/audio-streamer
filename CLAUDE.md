@@ -27,6 +27,7 @@ Full project plan (claude.ai doc): https://claude.ai/artifact/BUTEFv7nyHdB14u4eQ
 - **Rust:** installed with rustup; editor is Zed (rust-analyzer is built in)
 - **Kotlin/Android:** Android Studio, SDK Android 16 "Baklava" (API 36.1)
 - **Phone:** Android, connected over the same Wi-Fi network as the PC (USB only for installing/debugging the app)
+- **Second machine:** Linux laptop (CachyOS). Rust via `sudo pacman -S rustup` + `rustup default stable`. adb at `~/Android/Sdk/platform-tools/adb` (not on PATH). Phone is a POCO X6 Pro (model 2311DRK48G); debugging works over Wireless debugging and USB (Xiaomi also needs "Install via USB" in Developer options). Run the sender with `cargo run --bin pc-speaker` from `pc/`.
 
 ## Current status
 
@@ -87,16 +88,16 @@ Emulator testing works: Android Studio virtual device `Pixel_7` (emulator-5554);
 **PC GUI track done.**
 Phase 6 later: text box becomes a list of discovered/paired phones; keep manual IP as fallback.
 
-**Current track: Android Start/Stop.**
-A. [x] Compose state: `var running by remember { mutableStateOf(false) }`, `Button` toggles it, label shows Running/Stopped (no networking yet)
-B1. [x] `Greeting` takes `onStart: () -> Unit` / `onStop: () -> Unit` callbacks (function-type parameters); MainActivity passes lambdas that just `Log.d` for now
-B. [x] Start/Stop opens/closes the receiver; all 5 device checks passed (silent before Start, beep + Logcat on Start, `socket closed` on Stop, restart without `BindException`, repeated toggling). `private var socket: DatagramSocket? = null` property; `private fun startReceiver()` (inside the class) launches the coroutine: `val s = DatagramSocket(50505)` once before the loop + `socket = s`, loop starts with `s.receive(packet)`, wrapped in `try / catch (e: SocketException) / finally { track.stop(); track.release(); s.close() }`; `private fun stopReceiver()` does `socket?.close(); socket = null`; `onStart`/`onStop` lambdas call them. (No `Job` stored; not needed so far.)
-   - Known weak spots (fix in D): rotating the screen recreates the Activity (`running` resets to false while the old receiver keeps playing → next Start hits `BindException`); Start→Stop very fast can leave `socket` still `null` when Stop runs.
-   - Open question already understood by me: `track.release()` belongs in `finally` because `while(true)` only exits by exception, and `finally` runs even for exceptions `catch` doesn't handle.
-C. [x] packets/s on screen: `private var packetsPerSec by mutableIntStateOf(0)` in MainActivity, passed into `Greeting` as an `Int` parameter (state flows Activity → Greeting, the reverse of B1's callbacks); set from the receiver's once-per-second `if` (before `counter = 0`); writing Compose state from `Dispatchers.IO` is fine. `s.soTimeout` + an inner `try { s.receive(packet) } catch (e: SocketTimeoutException) { packetsPerSec = 0; counter = 0; lastReport = now; continue }` inside the `while`, so the count drops to 0 when the PC stops (timeout is not an error; `SocketTimeoutException` is not a `SocketException`, so the outer catch would miss it). `packetsPerSec = 0` also in `finally`. Tested on the phone (100–102/s).
-   - Small open item: `soTimeout` is still `100`; `1000` suggested (100 ms makes the count flicker to 0 on short Wi-Fi hiccups).
-D. [ ] **Next.** Rotation-safe (move receiver to a `ViewModel`, or close socket in `onDestroy`)
-Then Phase 3 (Windows loopback capture with `cpal`), plugged into the stream thread from step 3.
+**Android Start/Stop track done** (receiver lives in `ReceiverViewModel.kt`; `MainActivity` only builds the UI).
+A. [x] Compose state + `Button` toggling Running/Stopped label
+B1. [x] `Greeting` takes `onStart: () -> Unit` / `onStop: () -> Unit` callbacks (events flow Greeting → owner)
+B. [x] Start/Stop opens/closes the receiver: `socket` property; `startReceiver()` launches a `Dispatchers.IO` coroutine that creates `DatagramSocket(50505)` once, loops on `s.receive(packet)`, inside `try / catch (e: SocketException) / finally { track.stop(); track.release(); s.close() }`; `stopReceiver()` does `socket?.close(); socket = null` (closing the socket is what ends the loop). Understood: cleanup goes in `finally` because the loop only exits by exception.
+C. [x] packets/s on screen: `packetsPerSec` Compose state (`mutableIntStateOf`) passed into `Greeting` as a parameter (state flows owner → Greeting); set in the once-per-second `if` before `counter = 0`. `s.soTimeout = 1000` + inner `try { s.receive(packet) } catch (e: SocketTimeoutException) { packetsPerSec = 0; counter = 0; lastReport = now; continue }` so the count drops to 0 when the PC stops (a timeout is not an error; `SocketTimeoutException` is not a `SocketException`).
+D. [x] Rotation-safe. Learned: rotating destroys and recreates the Activity and its Composition, so Activity properties and `remember` values are lost (`remember` survives recomposition only); the old `lifecycleScope` coroutine kept running because blocking `receive()`/`write()` never check cancellation → second `DatagramSocket(50505)` → `BindException` crash. Fix: `class ReceiverViewModel : ViewModel()` obtained with `private val vm: ReceiverViewModel by viewModels()` (created lazily on first use); it holds `socket`, `packetsPerSec` and `running` (both `var … by mutableStateOf/mutableIntStateOf(…)` with `private set`), `startReceiver()` (`if (running) return; running = true` before `viewModelScope.launch(Dispatchers.IO)`; `running = false` + `packetsPerSec = 0` in `finally`), `stopReceiver()`, and `onCleared()` closes the socket. `Greeting` takes `running: Boolean` and only calls `onStart`/`onStop` (single source of truth in the ViewModel). Verified on the phone: rotate while playing keeps sound/count/button, Stop/Start after rotating works, no crash.
+   - Remaining small edge: Start→Stop within a few ms can run `stopReceiver()` before the coroutine sets `socket` (Stop then does nothing; pressing Stop again works).
+   - Reading crashes: `adb logcat -b crash`; find the first stack line with our package (`MainActivity$startReceiver$1` vs `ReceiverViewModel$startReceiver$1` tells which build crashed).
+
+**Next: Phase 3** (Windows loopback capture with `cpal`), plugged into the stream thread from PC GUI step 3. Needs the Windows PC. On the Linux laptop, Phase 4's header could be started instead (still works with the 440 Hz tone).
 
 ## Design decisions (already agreed)
 
