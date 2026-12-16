@@ -1,6 +1,5 @@
 use std::net::UdpSocket;
 use std::time::Duration;
-use std::time::Instant;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
@@ -17,8 +16,6 @@ pub fn stream(target: &str, flag: Arc<AtomicBool>) {
     let host = cpal::default_host();
     let device = host.default_output_device().expect("cannot find any output devices");
     let config = device.default_output_config().expect("no device_config");
-    let mut counter = 0;
-    let mut last_report  = Instant::now();
     let socket = UdpSocket::bind("0.0.0.0:0").expect("the address is not bind.");
     let mut pending = Vec::new();
 
@@ -46,24 +43,16 @@ pub fn stream(target: &str, flag: Arc<AtomicBool>) {
         match rx.recv_timeout(Duration::from_millis(100)) {
             Ok(chunk) => {
                 pending.extend_from_slice(&chunk);  
-
-                if last_report.elapsed() >= Duration::from_secs(1) {
-                    println!("{}", counter);
-                    counter = 0;
-                    last_report = Instant::now();
-                }
                 
                 while pending.len() >= 960 {
-                
                     let mut frame_bytes_vec = Vec::new();
-                        let frame: Vec<i16> = pending.drain(..960).collect();
-                        for x in &frame {
-                            let bytes = x.to_le_bytes();
-                            frame_bytes_vec.extend_from_slice(&bytes);
-                        }
+                    let frame: Vec<i16> = pending.drain(..960).collect();
+                    for x in &frame {
+                        let bytes = x.to_le_bytes();
+                        frame_bytes_vec.extend_from_slice(&bytes);
+                    }
         
                     socket.send_to(&frame_bytes_vec, target).expect("the frames are not sent");
-                    counter += 1
                 }
             }
             Err(_) => {

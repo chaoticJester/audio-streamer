@@ -1,6 +1,7 @@
 package com.chaoticjester.audiostreamer
 
 import android.content.Context
+import android.content.Intent
 import android.net.ConnectivityManager
 import android.os.Bundle
 import android.util.Log
@@ -38,10 +39,12 @@ class MainActivity : ComponentActivity() {
                         onStart = {
                             Log.d("PcSpeaker" , "start streaming!")
                             vm.startReceiver()
+                            startService(Intent(this, PlayBackService::class.java))
                         },
                         onStop = {
                             Log.d("PcSpeaker", "stop streaming!")
                             vm.stopReceiver()
+                            stopService(Intent(this, PlayBackService::class.java))
                         },
                         modifier = Modifier.padding(innerPadding),
                     )
