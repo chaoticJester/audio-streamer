@@ -1,7 +1,14 @@
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-use std::sync::Arc;
-use std::{thread, time};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::mpsc;
+use std::time::Instant;
+use std::time::Duration;
+
+
+fn f32_to_i16(sample: f32) -> i16 {
+    let clamped_smp = sample.clamp(-1.0, 1.0);
+    let result = (clamped_smp * 32767.0).round() as i16;
+    return result
+}
 
 fn main() {
     let host = cpal::default_host();
@@ -15,10 +22,13 @@ fn main() {
     println!("{}, {}, {}", config_smp_rate, channel_number, sample_format);
 
     let stream_config = config.config();
-    let counter = Arc::new(AtomicUsize::new(0));
-    let counter_clone =  counter.clone();
+    let (tx, rx) = mpsc::channel();  
     let data_callback = move |data: &[f32], _info: &cpal::InputCallbackInfo| {
-       counter_clone.fetch_add(data.len(), Ordering::Relaxed);
+        let mut data_buf = Vec::new();
+        for &s in data {
+            data_buf.push(f32_to_i16(s));
+        }
+        let _ = tx.send(data_buf);  
     };
     let error_callback = |err| eprintln!("stream error: {err}");
     
@@ -30,12 +40,16 @@ fn main() {
     ).expect("...");
 
     stream.play().expect("fail to play streamed audio");
-
-    let one_sec = time::Duration::from_secs(1);
-    
+    let mut counter = 0;
+    let mut last_report  = Instant::now();
     loop {
-        thread::sleep(one_sec);
-        let buffer = counter.swap(0, Ordering::Relaxed);
-        println!("{}", buffer);
+        
+        counter += rx.recv().expect("failed to recieve").len();
+        
+        if last_report.elapsed() >= Duration::from_secs(1) {
+            println!("{}", counter);
+            counter = 0;
+            last_report = Instant::now();
+        }
     }
 }
