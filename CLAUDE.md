@@ -97,7 +97,13 @@ D. [x] Rotation-safe. Learned: rotating destroys and recreates the Activity and 
    - Remaining small edge: Start→Stop within a few ms can run `stopReceiver()` before the coroutine sets `socket` (Stop then does nothing; pressing Stop again works).
    - Reading crashes: `adb logcat -b crash`; find the first stack line with our package (`MainActivity$startReceiver$1` vs `ReceiverViewModel$startReceiver$1` tells which build crashed).
 
-**Next: Phase 3** (Windows loopback capture with `cpal`), plugged into the stream thread from PC GUI step 3. Needs the Windows PC. On the Linux laptop, Phase 4's header could be started instead (still works with the 440 Hz tone).
+**Current track: Phase 3** (Windows loopback capture with `cpal`), plugged into the stream thread from PC GUI step 3. Needs the Windows PC. On the Linux laptop, Phase 4's header could be started instead (still works with the 440 Hz tone).
+Use **cpal 0.18** (`cargo add cpal@0.18`, pinned). 0.18 API notes: `cpal::default_host()`, `host.default_output_device() -> Option`, device name via `{}` (Display; `name()` was removed), `device.default_output_config() -> Result<SupportedStreamConfig>` with `.sample_rate()` (plain `u32`), `.channels()`, `.sample_format()`, `.config()`; `build_input_stream(config, data_cb, err_cb, None)` takes config by value and does not start the stream (call `.play()`); traits `use cpal::traits::{HostTrait, DeviceTrait, StreamTrait}`. In 0.18 an input stream on an *output* device is WASAPI loopback; the next cpal release replaces this with `build_loopback_stream` and renames `play` → `start`.
+3.1 [x] `src/bin/devices.rs`: print the default output device and its default config (rate, channels, format). Concept: trait methods need the trait imported. Result on the Windows PC: "Headphones (BGVP T01Pro)", 48000, 2, f32 (matches our format; no resampling needed).
+3.2 [ ] Loopback input stream on that device; callback only counts samples, print per second (no network in the callback).
+3.3 [ ] f32 → i16 (clamp, scale, cast) and interleaved stereo check.
+3.4 [ ] Callback → `std::sync::mpsc` channel → sender thread.
+3.5 [ ] Sender thread chunks into 1,920-byte frames and sends, replacing `build_one_frame`; wire into the GUI's stream thread. Milestone: PC audio plays on the phone.
 
 ## Design decisions (already agreed)
 
