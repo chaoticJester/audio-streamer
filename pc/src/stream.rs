@@ -1,52 +1,74 @@
 use std::net::UdpSocket;
-use std::thread;
 use std::time::Duration;
 use std::time::Instant;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+use std::sync::mpsc;
 
-fn build_one_frame(samples_per_frame: u32, frequency: f32, sample_rate: u32, start_sample: u32) -> Vec<u8> {
-    let mut samples = Vec::new();
-    for n in 0..samples_per_frame {
-        let phase = 2.0 * std::f32::consts::PI * frequency * ((start_sample  % sample_rate) as f32 + (n as f32)) / (sample_rate as f32);
-        let sample = (phase.sin() * 10000.0) as i16;
-        samples.push(sample);
-        samples.push(sample);
-    }
 
-    let mut frame_bytes_vec = Vec::new();
-    for x in &samples {
-        let bytes = x.to_le_bytes();
-        frame_bytes_vec.extend_from_slice(&bytes);
-    }
-    frame_bytes_vec
+fn f32_to_i16(sample: f32) -> i16 {
+    let clamped_smp = sample.clamp(-1.0, 1.0);
+    let result = (clamped_smp * 32767.0).round() as i16;
+    return result
 }
 
 pub fn stream(target: &str, flag: Arc<AtomicBool>) {
-    let sample_rate = 48000;
-    let channels = 2;
-    let bytes_per_sample = 2;
-    let frequency = 440.0;
-    let samples_per_frame = sample_rate / 100;
-    let frame_bytes = samples_per_frame * channels * bytes_per_sample;
-
-    println!("Send to {target}");
-    println!("Samples per channel in one 10 ms frame: {samples_per_frame}");
-    println!("Bytes in one frame: {frame_bytes}");
-
+    let host = cpal::default_host();
+    let device = host.default_output_device().expect("cannot find any output devices");
+    let config = device.default_output_config().expect("no device_config");
+    let mut counter = 0;
+    let mut last_report  = Instant::now();
     let socket = UdpSocket::bind("0.0.0.0:0").expect("the address is not bind.");
-    let start_time = Instant::now();
-    let mut frame_counter = 0;
-    let frame_length: Duration = Duration::from_millis(10);
+    let mut pending = Vec::new();
+
+    let stream_config = config.config();
+    let (tx, rx) = mpsc::channel();  
+    let data_callback = move |data: &[f32], _info: &cpal::InputCallbackInfo| {
+        let mut data_buf = Vec::new();
+        for &s in data {
+            data_buf.push(f32_to_i16(s));
+        }
+        let _ = tx.send(data_buf);  
+    };
+    let error_callback = |err| eprintln!("stream error: {err}");
+    
+    let input_stream = device.build_input_stream(
+        stream_config,     
+        data_callback,     
+        error_callback,    
+        None,              
+    ).expect("...");
+
+    input_stream.play().expect("fail to play streamed audio");
 
     while !flag.load(Ordering::Relaxed) {
-        let frame_bytes_vec = build_one_frame(samples_per_frame, frequency, sample_rate, frame_counter * samples_per_frame);
-        socket.send_to(&frame_bytes_vec, target).expect("the frames are not sent");
+        match rx.recv_timeout(Duration::from_millis(100)) {
+            Ok(chunk) => {
+                pending.extend_from_slice(&chunk);  
+
+                if last_report.elapsed() >= Duration::from_secs(1) {
+                    println!("{}", counter);
+                    counter = 0;
+                    last_report = Instant::now();
+                }
+                
+                while pending.len() >= 960 {
+                
+                    let mut frame_bytes_vec = Vec::new();
+                        let frame: Vec<i16> = pending.drain(..960).collect();
+                        for x in &frame {
+                            let bytes = x.to_le_bytes();
+                            frame_bytes_vec.extend_from_slice(&bytes);
+                        }
         
-        frame_counter += 1;
-        let offset: Duration = frame_length * frame_counter;
-        let due: Instant = start_time + offset;
-        let wait: Duration = due.saturating_duration_since(Instant::now());
-        thread::sleep(wait);
+                    socket.send_to(&frame_bytes_vec, target).expect("the frames are not sent");
+                    counter += 1
+                }
+            }
+            Err(_) => {
+                // หมดเวลา (เงียบ): ไม่ต้องทำอะไร ลูปจะวนกลับไปเช็ก flag เอง
+            }
+        }
     }
 }
