@@ -17,6 +17,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.core.content.ContextCompat
 import com.chaoticjester.audiostreamer.ui.theme.AudioStreamerTheme
 import java.net.Inet4Address
 
@@ -39,7 +40,7 @@ class MainActivity : ComponentActivity() {
                         onStart = {
                             Log.d("PcSpeaker" , "start streaming!")
                             vm.startReceiver()
-                            startService(Intent(this, PlayBackService::class.java))
+                            ContextCompat.startForegroundService(this, Intent(this, PlayBackService::class.java))
                         },
                         onStop = {
                             Log.d("PcSpeaker", "stop streaming!")
