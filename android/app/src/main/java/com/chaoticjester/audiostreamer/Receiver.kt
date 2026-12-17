@@ -9,17 +9,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.SocketException
 import java.net.SocketTimeoutException
 
-class ReceiverViewModel : ViewModel() {
+object Receiver {
     private var socket: DatagramSocket? = null
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     var packetsPerSec by mutableIntStateOf(0)
         private set
 
@@ -28,17 +29,14 @@ class ReceiverViewModel : ViewModel() {
 
 
 
-    init { Log.d("PcSpeaker", "viewmodel created") }
+    init { Log.d("PcSpeaker", "Receiver is created") }
 
-    override fun onCleared() {
-        Log.d("PcSpeaker", "cleared")
-        socket?.close()
-    }
+
 
     fun startReceiver() {
         if (running) return
         running = true
-        viewModelScope.launch(Dispatchers.IO) {
+        scope.launch(Dispatchers.IO) {
             val s = DatagramSocket(50505)
             s.soTimeout = 1000
             socket = s

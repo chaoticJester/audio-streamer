@@ -38,12 +38,14 @@ class PlayBackService : Service() {
             .build()
         ServiceCompat.startForeground(this, 1, notification,
             ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+        Receiver.startReceiver()
         Log.d("PcSpeaker", "PlayBackService is started.")
         return START_NOT_STICKY
     }
 
     override fun onDestroy() {
         super.onDestroy()
+        Receiver.stopReceiver()
         Log.d("PcSpeaker", "PlayBackService is destroyed.")
     }
 }

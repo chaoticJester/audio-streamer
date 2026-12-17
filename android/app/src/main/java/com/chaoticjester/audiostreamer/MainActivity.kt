@@ -8,7 +8,6 @@ import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -22,11 +21,10 @@ import com.chaoticjester.audiostreamer.ui.theme.AudioStreamerTheme
 import java.net.Inet4Address
 
 class MainActivity : ComponentActivity() {
-    private val vm: ReceiverViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        Log.d("PcSpeaker", "$vm on create")
+        Log.d("PcSpeaker", "$Receiver on create")
         enableEdgeToEdge()
 
         setContent {
@@ -35,16 +33,14 @@ class MainActivity : ComponentActivity() {
                     Greeting(
                         name = "PC Speaker",
                         ip = getIp(this.applicationContext),
-                        packetsPerSec = vm.packetsPerSec,
-                        running = vm.running,
+                        packetsPerSec = Receiver.packetsPerSec,
+                        running = Receiver.running,
                         onStart = {
                             Log.d("PcSpeaker" , "start streaming!")
-                            vm.startReceiver()
                             ContextCompat.startForegroundService(this, Intent(this, PlayBackService::class.java))
                         },
                         onStop = {
                             Log.d("PcSpeaker", "stop streaming!")
-                            vm.stopReceiver()
                             stopService(Intent(this, PlayBackService::class.java))
                         },
                         modifier = Modifier.padding(innerPadding),
