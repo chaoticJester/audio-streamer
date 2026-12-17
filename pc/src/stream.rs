@@ -14,8 +14,24 @@ fn f32_to_i16(sample: f32) -> i16 {
 
 pub fn stream(target: &str, flag: Arc<AtomicBool>) {
     let host = cpal::default_host();
+
+    #[cfg(target_os = "windows")]
+    let name = "Windows";
+    #[cfg(target_os = "windows")]
     let device = host.default_output_device().expect("cannot find any output devices");
+    #[cfg(target_os = "windows")]
     let config = device.default_output_config().expect("no device_config");
+
+    #[cfg(target_os = "linux")]
+    let name = "Linux";
+    #[cfg(target_os = "linux")]
+    let device = host.default_input_device().expect("cannot find any input devices");
+    #[cfg(target_os = "linux")]
+    let config = device.default_input_config().expect("no device_config");
+    
+    println!("{name}");   
+    println!("{}, {}, {:?}", config.sample_rate(), config.channels(), config.sample_format());
+
     let socket = UdpSocket::bind("0.0.0.0:0").expect("the address is not bind.");
     let mut pending = Vec::new();
 
@@ -56,7 +72,7 @@ pub fn stream(target: &str, flag: Arc<AtomicBool>) {
                 }
             }
             Err(_) => {
-                // หมดเวลา (เงียบ): ไม่ต้องทำอะไร ลูปจะวนกลับไปเช็ก flag เอง
+                // Timeout
             }
         }
     }
